@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InverSmart - Asesor Financiero Inteligente</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@2.0.2/build/global/luxon.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.0.0"></script>
+    <style id="app-style">
+        .gradient-bg {
+            background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+        }
+        .card {
+            background-color: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+        .buy-signal {
+            color: #48bb78;
+        }
+        .sell-signal {
+            color: #f56565;
+        }
+        .hold-signal {
+            color: #ecc94b;
+        }
+        .signal-indicator {
+            height: 10px;
+            width: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .buy-indicator {
+            background-color: #48bb78;
+        }
+        .sell-indicator {
+            background-color: #f56565;
+        }
+        .hold-indicator {
+            background-color: #ecc94b;
+        }
+        .confidence-bar {
+            height: 8px;
+            border-radius: 4px;
+            background-color: #2d3748;
+            overflow: hidden;
+        }
+        .confidence-level {
+            height: 100%;
+            background: linear-gradient(90deg, #48bb78, #ecc94b, #f56565);
+        }
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+            100% {
+                opacity: 1;
+            }
+        }
+        .pulse {
+            animation: pulse 2s infinite ease-in-out;
+        }
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid #48bb78;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .portfolio-sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 320px;
+            background-color: rgba(26, 32, 44, 0.95);
+            z-index: 40;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease-in-out;
+            overflow-y: auto;
+        }
+
+        .portfolio-sidebar.open {
+            transform: translateX(0);
+        }
+
+        .sentiment-badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .sentiment-positive {
+            background-color: rgba(72, 187, 120, 0.2);
+            color: #48bb78;
+        }
+
+        .sentiment-neutral {
+            background-color: rgba(236, 201, 75, 0.2);
+            color: #ecc94b;
+        }
+
+        .sentiment-negative {
+            background-color: rgba(245, 101, 101, 0.2);
+            color: #f56565;
+        }
+
+        .backtest-panel {
+            height: 0;
+            overflow: hidden;
+            transition: height 0.3s ease-in-out;
+        }
+
+        .backtest-panel.open {
+            height: 400px;
+        }
+
+        .backtest-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid #48bb78;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+
+        .news-item {
+            border-left: 3px solid transparent;
+            padding-left: 10px;
+        }
+
+        .news-positive {
+            border-left-color: #48bb78;
+        }
+
+        .news-neutral {
+            border-left-color: #ecc94b;
+        }
+
+        .news-negative {
+            border-left-color: #f56565;
+        }
+
+        .risk-meter {
+            height: 4px;
+            border-radius: 2px;
+            background-color: #2d3748;
+            overflow: hidden;
+        }
+
+        .risk-level {
+            height: 100%;
+        }
+
+        @media (max-width: 768px) {
+            .accordion-header {
+                cursor: pointer;
+            }
+            .accordion-content {
+                max-height: 0;
+                overflow: hidden;
+                transition: max-height 0.3s ease;
+            }
+            .accordion-content.open {
+                max-height: 500px;
+            }
+        }
+</style>
+</head>
+<body class="gradient-bg text-white min-h-screen">
+    <div class="container mx-auto px-4 py-6">
+        <header class="mb-8">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center">
+                    <i class="fas fa-chart-line text-3xl mr-3 text-green-400"></i>
+                    <h1 class="text-2xl md:text-3xl font-bold">InverSmart</h1>
+                </div>
+                <div>
+                    <button id="settingsBtn" class="p-2 rounded-full hover:bg-gray-700 transition duration-200">
+                        <i class="fas fa-cog text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="text-gray-300 mt-2">Tu asesor financiero inteligente para inversiones</p>
+        </header>
+
+        <div class="mb-6">
+            <div class="flex flex-wrap items-center justify-between mb-4">
+                <div class="w-full md:w-auto mb-4 md:mb-0">
+                    <label for="assetSelector" class="block text-sm font-medium text-gray-300 mb-2">Seleccionar Activo</label>
+                    <div class="relative">
+                        <select id="assetSelector" class="appearance-none bg-gray-800 border border-gray-700 text-white py-2 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-gray-700 focus:border-gray-500 w-full md:w-64">
+                            <option value="AMZN">Amazon (AMZN)</option>
+                            <option value="AAPL">Apple (AAPL)</option>
+                            <option value="BTC">Bitcoin (BTC)</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                            <i class="fas fa-chevron-down"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="w-full md:w-auto">
+                    <div class="flex flex-wrap space-x-2">
+                        <button class="timeframe-btn bg-gray-700 hover:bg-gray-600 py-1 px-3 rounded text-sm mb-2" data-timeframe="1d">1 día</button>
+                        <button class="timeframe-btn bg-gray-700 hover:bg-gray-600 py-1 px-3 rounded text-sm mb-2" data-timeframe="1w">1 semana</button>
+                        <button class="timeframe-btn bg-gray-700 hover:bg-gray-600 py-1 px-3 rounded text-sm mb-2" data-timeframe="1m">1 mes</button>
+                        <button class="timeframe-btn bg-blue-600 hover:bg-blue-500 py-1 px-3 rounded text-sm mb-2" data-timeframe="1y">1 año</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-6">
+            <div class="w-full md:w-2/3">
+                <div class="card rounded-xl p-4 h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold">Análisis de Precios</h2>
+                        <div class="text-sm text-gray-400">Último precio: <span id="lastPrice" class="font-medium text-white">$3,245.32</span></div>
+                    </div>
+                    <div id="chartContainer" class="relative h-64 md:h-80">
+                        <canvas id="priceChart"></canvas>
+                        <div id="chartLoader" class="hidden absolute inset-0 flex items-center justify-center bg-gray-900 bg-opacity-70 rounded-lg">
+                            <div class="loader"></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between mt-4 text-xs text-gray-400">
+                        <div class="flex items-center">
+                            <span class="signal-indicator buy-indicator"></span> Comprar
+                            <span class="signal-indicator hold-indicator ml-3"></span> Mantener
+                            <span class="signal-indicator sell-indicator ml-3"></span> Vender
+                        </div>
+                        <div>
+                            Actualizado: <span id="lastUpdated">10/05/2025 14:30</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full md:w-1/3">
+                <div class="card rounded-xl p-4 h-full">
+                    <h2 class="text-xl font-semibold mb-4">Señal de Inversión</h2>
+                    <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-gray-300">Recomendación actual:</span>
+                            <div id="currentSignal" class="font-bold text-lg buy-signal">COMPRAR</div>
+                        </div>
+                        <div class="mb-2 flex items-center justify-between">
+                            <span class="text-gray-300">Nivel de confianza:</span>
+                            <span id="confidenceScore" class="font-medium">85%</span>
+                        </div>
+                        <div class="confidence-bar">
+                            <div class="confidence-level" style="width: 85%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                        <h3 class="font-medium mb-2">Razones para esta señal:</h3>
+                        <ul id="signalReasons" class="text-sm text-gray-300 list-disc pl-5 space-y-1">
+                            <li>Tendencia alcista fuerte en los últimos 30 días</li>
+                            <li>Cruce de medias móviles (MA50 > MA200)</li>
+                            <li>Volumen de transacciones en aumento</li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <button id="refreshBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-sync-alt mr-2"></i> Actualizar Ahora
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-6">
+            <div class="card rounded-xl p-4">
+                <h2 class="text-xl font-semibold mb-4">Análisis Histórico</h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead>
+                            <tr class="text-gray-400 text-left text-sm">
+                                <th class="pb-3">Fecha</th>
+                                <th class="pb-3">Señal</th>
+                                <th class="pb-3">Precio</th>
+                                <th class="pb-3">Confianza</th>
+                                <th class="pb-3">Resultado</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-sm">
+                            <tr class="border-t border-gray-700">
+                                <td class="py-3">02/05/2025</td>
+                                <td><span class="buy-signal font-medium">COMPRAR</span></td>
+                                <td>$3,120.45</td>
+                                <td>78%</td>
+                                <td class="text-green-400">+4.0%</td>
+                            </tr>
+                            <tr class="border-t border-gray-700">
+                                <td class="py-3">15/04/2025</td>
+                                <td><span class="hold-signal font-medium">MANTENER</span></td>
+                                <td>$3,050.80</td>
+                                <td>62%</td>
+                                <td class="text-green-400">+2.3%</td>
+                            </tr>
+                            <tr class="border-t border-gray-700">
+                                <td class="py-3">28/03/2025</td>
+                                <td><span class="sell-signal font-medium">VENDER</span></td>
+                                <td>$3,205.10</td>
+                                <td>81%</td>
+                                <td class="text-red-400">-4.8%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Portfolio Sidebar -->
+        <div id="portfolioSidebar" class="portfolio-sidebar">
+            <div class="p-4">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold">Mi Cartera</h2>
+                    <button id="closePortfolio" class="text-gray-400 hover:text-white">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="mb-4">
+                    <div class="flex justify-between text-gray-400 text-sm mb-2">
+                        <span>Valor total</span>
+                        <span id="portfolioTotalValue" class="text-white font-medium">$15,742.36</span>
+                    </div>
+                    <div class="flex justify-between text-gray-400 text-sm">
+                        <span>Rentabilidad total</span>
+                        <span id="portfolioTotalPL" class="text-green-400 font-medium">+$1,458.20 (10.2%)</span>
+                    </div>
+                </div>
+                <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                    <h3 class="font-medium mb-3">Activos</h3>
+                    <div id="portfolioItems" class="space-y-3">
+                        <div class="flex justify-between items-center p-2 bg-gray-700 bg-opacity-50 rounded">
+                            <div>
+                                <div class="font-medium">AMZN</div>
+                                <div class="text-xs text-gray-400">5 acciones</div>
+                            </div>
+                            <div class="text-right">
+                                <div>$16,226.60</div>
+                                <div class="text-green-400 text-xs">+$1,226.60 (8.2%)</div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center p-2 bg-gray-700 bg-opacity-50 rounded">
+                            <div>
+                                <div class="font-medium">AAPL</div>
+                                <div class="text-xs text-gray-400">10 acciones</div>
+                            </div>
+                            <div class="text-right">
+                                <div>$1,826.30</div>
+                                <div class="text-red-400 text-xs">-$73.70 (-3.9%)</div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center p-2 bg-gray-700 bg-opacity-50 rounded">
+                            <div>
+                                <div class="font-medium">BTC</div>
+                                <div class="text-xs text-gray-400">0.05 BTC</div>
+                            </div>
+                            <div class="text-right">
+                                <div>$3,362.29</div>
+                                <div class="text-green-400 text-xs">+$362.29 (12.1%)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <button id="addHoldingBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-plus mr-2"></i> Añadir Activo
+                    </button>
+                </div>
+                <!-- Add Holding Form -->
+                <div id="addHoldingForm" class="mt-4 bg-gray-800 rounded-lg p-4 hidden">
+                    <h3 class="font-medium mb-3">Añadir Activo</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Ticker</label>
+                            <input type="text" id="newHoldingTicker" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ej: TSLA">
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Cantidad</label>
+                            <input type="number" id="newHoldingQuantity" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ej: 10">
+                        </div>
+                        <div>
+                            <label class="block text-gray-400 text-sm mb-1">Precio de compra (USD)</label>
+                            <input type="number" id="newHoldingPrice" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ej: 250.50">
+                        </div>
+                        <div class="flex space-x-2">
+                            <button id="submitHolding" class="flex-1 bg-green-600 hover:bg-green-500 text-white font-medium py-2 rounded">Añadir</button>
+                            <button id="cancelHolding" class="flex-1 bg-gray-600 hover:bg-gray-500 text-white font-medium py-2 rounded">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add News & Sentiment Panel -->
+        <div class="card rounded-lg p-4 mb-4 accordion-header" id="newsHeader">
+            <div class="flex items-center justify-between">
+                <h3 class="font-medium">Análisis de Noticias y Sentimiento</h3>
+                <i class="fas fa-chevron-down text-gray-400"></i>
+            </div>
+        </div>
+        <div class="accordion-content" id="newsContent">
+            <div class="bg-gray-800 rounded-lg p-4 mb-4">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-gray-300">Sentimiento general:</span>
+                    <span class="sentiment-badge sentiment-positive">Positivo</span>
+                </div>
+                <div class="space-y-3 mt-2">
+                    <div class="news-item news-positive">
+                        <div class="text-sm font-medium">Amazon anuncia expansión en el mercado latinoamericano</div>
+                        <div class="flex justify-between mt-1">
+                            <span class="text-xs text-gray-400">Hace 2 horas</span>
+                            <span class="sentiment-badge sentiment-positive text-xs">+1.8</span>
+                        </div>
+                    </div>
+                    <div class="news-item news-neutral">
+                        <div class="text-sm font-medium">Resultados trimestrales cumplen con las expectativas del mercado</div>
+                        <div class="flex justify-between mt-1">
+                            <span class="text-xs text-gray-400">Hace 8 horas</span>
+                            <span class="sentiment-badge sentiment-neutral text-xs">+0.2</span>
+                        </div>
+                    </div>
+                    <div class="news-item news-negative">
+                        <div class="text-sm font-medium">Reguladores investigan prácticas de Amazon en Europa</div>
+                        <div class="flex justify-between mt-1">
+                            <span class="text-xs text-gray-400">Hace 1 día</span>
+                            <span class="sentiment-badge sentiment-negative text-xs">-0.7</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Backtesting Panel -->
+        <div id="backtestPanel" class="backtest-panel mt-6 card rounded-xl">
+            <div class="p-4">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-xl font-semibold">Backtesting de Estrategia</h2>
+                    <button id="closeBacktest" class="text-gray-400 hover:text-white">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-gray-800 rounded-lg p-4">
+                        <h3 class="font-medium mb-4">Parámetros</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-gray-400 text-sm mb-1">Fecha de inicio</label>
+                                <input type="date" id="backtestStartDate" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-gray-400 text-sm mb-1">Fecha de fin</label>
+                                <input type="date" id="backtestEndDate" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-gray-400 text-sm mb-1">Capital inicial</label>
+                                <input type="number" id="initialCapital" value="10000" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-gray-400 text-sm mb-1">Estrategia</label>
+                                <select id="strategySelector" class="w-full bg-gray-700 text-white rounded px-3 py-2 focus:outline-none">
+                                    <option value="signal">Señales InverSmart</option>
+                                    <option value="macd">MACD Cruce</option>
+                                    <option value="rsi">RSI Sobrecompra/Sobreventa</option>
+                                </select>
+                            </div>
+                            <button id="runBacktestBtn" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center mt-4">
+                                <i class="fas fa-play mr-2"></i> Ejecutar Backtest
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-gray-800 rounded-lg p-4 md:col-span-2">
+                        <h3 class="font-medium mb-4">Resultados</h3>
+                        <div id="backtestResults" class="hidden">
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                                <div class="bg-gray-700 p-3 rounded">
+                                    <div class="text-gray-400 text-xs">Retorno Total</div>
+                                    <div id="backtestReturn" class="text-lg font-bold text-green-400">+63.8%</div>
+                                </div>
+                                <div class="bg-gray-700 p-3 rounded">
+                                    <div class="text-gray-400 text-xs">Operaciones</div>
+                                    <div id="backtestTrades" class="text-lg font-bold">24</div>
+                                </div>
+                                <div class="bg-gray-700 p-3 rounded">
+                                    <div class="text-gray-400 text-xs">% Aciertos</div>
+                                    <div id="backtestWinRate" class="text-lg font-bold">68%</div>
+                                </div>
+                                <div class="bg-gray-700 p-3 rounded">
+                                    <div class="text-gray-400 text-xs">Drawdown Máx</div>
+                                    <div id="backtestDrawdown" class="text-lg font-bold text-red-400">-15.2%</div>
+                                </div>
+                            </div>
+                            <div class="h-48">
+                                <canvas id="backtestChart"></canvas>
+                            </div>
+                        </div>
+                        <div id="backtestLoader" class="flex flex-col items-center justify-center py-12">
+                            <div class="backtest-spinner mb-4"></div>
+                            <div>Ejecutando backtest...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Risk Metrics Display -->
+        <div class="bg-gray-800 rounded-lg p-4 mb-4">
+            <h3 class="font-medium mb-3">Métricas de Riesgo</h3>
+            <div class="space-y-3">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-gray-300 text-sm">Volatilidad (30d):</span>
+                        <span id="volatilityValue" class="font-medium">24.5%</span>
+                    </div>
+                    <div class="risk-meter">
+                        <div class="risk-level bg-yellow-500" style="width: 65%;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-gray-300 text-sm">Máximo Drawdown:</span>
+                        <span id="maxDrawdownValue" class="font-medium">-18.2%</span>
+                    </div>
+                    <div class="risk-meter">
+                        <div class="risk-level bg-red-500" style="width: 45%;"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-gray-300 text-sm">Sharpe Ratio:</span>
+                        <span id="sharpeValue" class="font-medium">1.4</span>
+                    </div>
+                    <div class="risk-meter">
+                        <div class="risk-level bg-green-500" style="width: 70%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Notifications Settings -->
+        <div class="mb-6">
+            <label class="block text-gray-300 mb-2">Notificaciones automáticas</label>
+            <div class="space-y-2">
+                <div class="flex items-center">
+                    <input type="checkbox" id="emailNotify" class="mr-2">
+                    <label for="emailNotify">Recibir alertas por email</label>
+                </div>
+                <div class="mb-2">
+                    <input type="email" id="emailInput" placeholder="tu@email.com" class="bg-gray-700 rounded px-3 py-2 w-full focus:outline-none text-sm">
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" id="smsNotify" class="mr-2">
+                    <label for="smsNotify">Recibir alertas por SMS</label>
+                </div>
+                <div>
+                    <input type="tel" id="phoneInput" placeholder="+34600000000" class="bg-gray-700 rounded px-3 py-2 w-full focus:outline-none text-sm">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-xl max-w-md w-full p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold">Configuración</h3>
+                <button id="closeSettings" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="mb-6">
+                <label class="block text-gray-300 mb-2">Activos a monitorear</label>
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <input type="checkbox" id="amznCheck" class="mr-2" checked>
+                        <label for="amznCheck">Amazon (AMZN)</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="aaplCheck" class="mr-2" checked>
+                        <label for="aaplCheck">Apple (AAPL)</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="btcCheck" class="mr-2" checked>
+                        <label for="btcCheck">Bitcoin (BTC)</label>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="flex">
+                        <input type="text" id="newAssetInput" placeholder="Añadir nuevo activo..." class="bg-gray-700 rounded-l px-3 py-2 w-full focus:outline-none">
+                        <button id="addAssetBtn" class="bg-blue-600 hover:bg-blue-500 px-4 rounded-r">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-gray-300 mb-2">Visualización de gráficos</label>
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <input type="checkbox" id="showSignalsCheck" class="mr-2" checked>
+                        <label for="showSignalsCheck">Mostrar señales en el gráfico</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="showVolumenCheck" class="mr-2">
+                        <label for="showVolumenCheck">Mostrar volumen de transacciones</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-gray-300 mb-2">Frecuencia de actualización</label>
+                <div class="relative">
+                    <select id="updateFrequency" class="appearance-none bg-gray-700 border border-gray-600 text-white py-2 px-4 pr-8 rounded leading-tight focus:outline-none focus:bg-gray-600 w-full">
+                        <option value="1">Cada hora</option>
+                        <option value="2" selected>Cada 2 horas</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                        <i class="fas fa-chevron-down"></i>
+                    </div>
+                </div>
+            </div>
+
+            <button id="saveSettings" class="w-full bg-green-600 hover:bg-green-500 text-white font-medium py-2 px-4 rounded-lg">
+                Guardar cambios
+            </button>
+        </div>
+    </div>
+
+    <script id="app-script">
+        document.addEventListener('DOMContentLoaded', function() {
+            // Chart setup
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            const chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Precio',
+                        data: [],
+                        borderColor: '#3182ce',
+                        backgroundColor: 'rgba(49, 130, 206, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(17, 24, 39, 0.9)',
+                            titleColor: '#fff',
+                            bodyColor: '#f3f4f6',
+                            displayColors: false,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = '';
+                                    if (context.dataset.label) {
+                                        label += context.dataset.label + ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += new Intl.NumberFormat('en-US', {
+                                            style: 'currency',
+                                            currency: 'USD'
+                                        }).format(context.parsed.y);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                tooltipFormat: 'DD MMM yyyy',
+                                displayFormats: {
+                                    day: 'DD MMM'
+                                }
+                            },
+                            grid: {
+                                display: false,
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#9ca3af'
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(107, 114, 128, 0.2)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#9ca3af',
+                                callback: function(value) {
+                                    return new Intl.NumberFormat('en-US', {
+                                        style: 'currency',
+                                        currency: 'USD'
+                                    }).format(value);
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        intersect: false
+                    },
+                    animations: {
+                        tension: {
+                            duration: 1000,
+                            easing: 'linear'
+                        }
+                    }
+                }
+            });
+            
+            // Modal controls
+            const settingsBtn = document.getElementById('settingsBtn');
+            const settingsModal = document.getElementById('settingsModal');
+            const closeSettings = document.getElementById('closeSettings');
+            const saveSettings = document.getElementById('saveSettings');
+            
+            settingsBtn.addEventListener('click', () => {
+                settingsModal.classList.remove('hidden');
+            });
+            
+            closeSettings.addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+            });
+            
+            saveSettings.addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+                // Show feedback that settings were saved
+                showToast('Configuración guardada con éxito');
+            });
+            
+            // Close modal if clicked outside
+            settingsModal.addEventListener('click', (e) => {
+                if (e.target === settingsModal) {
+                    settingsModal.classList.add('hidden');
+                }
+            });
+            
+            // Timeframe buttons
+            const timeframeButtons = document.querySelectorAll('.timeframe-btn');
+            timeframeButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    // Remove active class from all buttons
+                    timeframeButtons.forEach(btn => {
+                        btn.classList.remove('bg-blue-600', 'hover:bg-blue-500');
+                        btn.classList.add('bg-gray-700', 'hover:bg-gray-600');
+                    });
+                    
+                    // Add active class to clicked button
+                    button.classList.remove('bg-gray-700', 'hover:bg-gray-600');
+                    button.classList.add('bg-blue-600', 'hover:bg-blue-500');
+                    
+                    // Show loading on chart
+                    document.getElementById('chartLoader').classList.remove('hidden');
+                    
+                    // Simulate loading
+                    setTimeout(() => {
+                        document.getElementById('chartLoader').classList.add('hidden');
+                    }, 1000);
+                });
+            });
+            
+            // Asset selector change
+            document.getElementById('assetSelector').addEventListener('change', (e) => {
+                const asset = e.target.value;
+                // Show loading on chart
+                document.getElementById('chartLoader').classList.remove('hidden');
+                
+                // Simulate loading
+                setTimeout(() => {
+                    document.getElementById('chartLoader').classList.add('hidden');
+                    
+                    // Update signal information
+                    if (asset === 'AAPL') {
+                        document.getElementById('currentSignal').textContent = 'MANTENER';
+                        document.getElementById('currentSignal').className = 'font-bold text-lg hold-signal';
+                        document.getElementById('confidenceScore').textContent = '62%';
+                        document.querySelector('.confidence-level').style.width = '62%';
+                    } else if (asset === 'BTC') {
+                        document.getElementById('currentSignal').textContent = 'COMPRAR';
+                        document.getElementById('currentSignal').className = 'font-bold text-lg buy-signal';
+                        document.getElementById('confidenceScore').textContent = '91%';
+                        document.querySelector('.confidence-level').style.width = '91%';
+                    } else {
+                        document.getElementById('currentSignal').textContent = 'COMPRAR';
+                        document.getElementById('currentSignal').className = 'font-bold text-lg buy-signal';
+                        document.getElementById('confidenceScore').textContent = '85%';
+                        document.querySelector('.confidence-level').style.width = '85%';
+                    }
+                    
+                    // Update last price
+                    if (asset === 'AAPL') {
+                        document.getElementById('lastPrice').textContent = '$182.63';
+                    } else if (asset === 'BTC') {
+                        document.getElementById('lastPrice').textContent = '$67,245.89';
+                    } else {
+                        document.getElementById('lastPrice').textContent = '$3,245.32';
+                    }
+                }, 1000);
+            });
+            
+            // Refresh button
+            document.getElementById('refreshBtn').addEventListener('click', () => {
+                // Show loading on chart
+                document.getElementById('chartLoader').classList.remove('hidden');
+                
+                // Update last updated timestamp
+                const now = new Date();
+                const formattedDate = now.toLocaleDateString('es-ES') + ' ' + 
+                                     now.getHours().toString().padStart(2, '0') + ':' + 
+                                     now.getMinutes().toString().padStart(2, '0');
+                document.getElementById('lastUpdated').textContent = formattedDate;
+                
+                // Simulate loading
+                setTimeout(() => {
+                    document.getElementById('chartLoader').classList.add('hidden');
+                    showToast('Datos actualizados correctamente');
+                }, 1500);
+            });
+            
+            // Add asset button
+            document.getElementById('addAssetBtn').addEventListener('click', () => {
+                const newAsset = document.getElementById('newAssetInput').value.trim();
+                if (newAsset) {
+                    showToast(`Activo "${newAsset}" añadido correctamente`);
+                    document.getElementById('newAssetInput').value = '';
+                }
+            });
+            
+            // Function to show toast message
+            function showToast(message) {
+                // Create toast element
+                const toast = document.createElement('div');
+                toast.className = 'fixed bottom-4 right-4 bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg';
+                toast.textContent = message;
+                
+                // Add to document
+                document.body.appendChild(toast);
+                
+                // Remove after 3 seconds
+                setTimeout(() => {
+                    toast.remove();
+                }, 3000);
+            }
+            
+            // Generate fake chart data
+            function generateChartData() {
+                const data = [];
+                const end = luxon.DateTime.now();
+                const start = end.minus({ years: 1 });
+                
+                let price = 2800;
+                let current = start;
+                
+                while (current <= end) {
+                    // Random price movements with some trends
+                    const change = (Math.random() - 0.48) * 30;
+                    price = Math.max(price + change, 1000);
+                    
+                    data.push({
+                        x: current.toISO(),
+                        y: price
+                    });
+                    
+                    current = current.plus({ days: 1 });
+                }
+                
+                return data;
+            }
+            
+            // Set initial chart data
+            chart.data.datasets[0].data = generateChartData();
+            chart.update();
+            
+            // Portfolio Panel
+            const portfolioBtn = document.getElementById('portfolioBtn');
+            const portfolioSidebar = document.getElementById('portfolioSidebar');
+            const closePortfolio = document.getElementById('closePortfolio');
+            const addHoldingBtn = document.getElementById('addHoldingBtn');
+            const addHoldingForm = document.getElementById('addHoldingForm');
+            const submitHolding = document.getElementById('submitHolding');
+            const cancelHolding = document.getElementById('cancelHolding');
+
+            portfolioBtn.addEventListener('click', () => {
+                portfolioSidebar.classList.add('open');
+            });
+
+            closePortfolio.addEventListener('click', () => {
+                portfolioSidebar.classList.remove('open');
+            });
+
+            addHoldingBtn.addEventListener('click', () => {
+                addHoldingForm.classList.remove('hidden');
+                addHoldingBtn.classList.add('hidden');
+            });
+
+            cancelHolding.addEventListener('click', () => {
+                addHoldingForm.classList.add('hidden');
+                addHoldingBtn.classList.remove('hidden');
+            });
+
+            submitHolding.addEventListener('click', () => {
+                const ticker = document.getElementById('newHoldingTicker').value;
+                const quantity = document.getElementById('newHoldingQuantity').value;
+                const price = document.getElementById('newHoldingPrice').value;
+                
+                if (ticker && quantity && price) {
+                    addPortfolioItem(ticker, quantity, price);
+                    addHoldingForm.classList.add('hidden');
+                    addHoldingBtn.classList.remove('hidden');
+                    
+                    // Reset form
+                    document.getElementById('newHoldingTicker').value = '';
+                    document.getElementById('newHoldingQuantity').value = '';
+                    document.getElementById('newHoldingPrice').value = '';
+                    
+                    showToast(`${ticker} añadido a tu cartera`);
+                }
+            });
+
+            function addPortfolioItem(ticker, quantity, buyPrice) {
+                // Simple mock implementation for adding a portfolio item
+                const portfolioItems = document.getElementById('portfolioItems');
+                const currentPrice = (buyPrice * (1 + (Math.random() * 0.2 - 0.1))).toFixed(2);
+                const totalValue = (currentPrice * quantity).toFixed(2);
+                const pl = (totalValue - (buyPrice * quantity)).toFixed(2);
+                const plPercentage = (pl / (buyPrice * quantity) * 100).toFixed(1);
+                const plClass = pl >= 0 ? 'text-green-400' : 'text-red-400';
+                const plSign = pl >= 0 ? '+' : '';
+                
+                const itemHtml = `
+                    <div class="flex justify-between items-center p-2 bg-gray-700 bg-opacity-50 rounded">
+                        <div>
+                            <div class="font-medium">${ticker}</div>
+                            <div class="text-xs text-gray-400">${quantity} acciones</div>
+                        </div>
+                        <div class="text-right">
+                            <div>$${totalValue}</div>
+                            <div class="${plClass} text-xs">${plSign}$${pl} (${plSign}${plPercentage}%)</div>
+                        </div>
+                    </div>
+                `;
+                
+                portfolioItems.innerHTML = itemHtml + portfolioItems.innerHTML;
+                updatePortfolioTotal();
+            }
+
+            function updatePortfolioTotal() {
+                // In a real app, this would calculate actual totals
+                const totalValue = document.getElementById('portfolioTotalValue');
+                const totalPL = document.getElementById('portfolioTotalPL');
+                
+                // For demo purposes, just display random values
+                const newTotal = (15742.36 + Math.random() * 500).toFixed(2);
+                totalValue.textContent = `$${newTotal}`;
+            }
+
+            // News & Sentiment Accordion
+            const newsHeader = document.getElementById('newsHeader');
+            const newsContent = document.getElementById('newsContent');
+
+            newsHeader.addEventListener('click', () => {
+                newsContent.classList.toggle('open');
+                const icon = newsHeader.querySelector('i');
+                icon.classList.toggle('fa-chevron-down');
+                icon.classList.toggle('fa-chevron-up');
+            });
+
+            // Backtesting Tool
+            const backtestBtn = document.getElementById('backtestBtn');
+            const backtestPanel = document.getElementById('backtestPanel');
+            const closeBacktest = document.getElementById('closeBacktest');
+            const runBacktestBtn = document.getElementById('runBacktestBtn');
+            const backtestResults = document.getElementById('backtestResults');
+            const backtestLoader = document.getElementById('backtestLoader');
+
+            backtestBtn.addEventListener('click', () => {
+                backtestPanel.classList.toggle('open');
+                
+                // Setup default dates
+                const endDate = new Date();
+                const startDate = new Date();
+                startDate.setFullYear(startDate.getFullYear() - 1);
+                
+                document.getElementById('backtestStartDate').value = startDate.toISOString().split('T')[0];
+                document.getElementById('backtestEndDate').value = endDate.toISOString().split('T')[0];
+            });
+
+            closeBacktest.addEventListener('click', () => {
+                backtestPanel.classList.remove('open');
+            });
+
+            runBacktestBtn.addEventListener('click', () => {
+                backtestResults.classList.add('hidden');
+                backtestLoader.classList.remove('hidden');
+                
+                // Simulate backtesting process
+                setTimeout(() => {
+                    backtestLoader.classList.add('hidden');
+                    backtestResults.classList.remove('hidden');
+                    
+                    // Setup backtest chart
+                    setupBacktestChart();
+                    
+                    // In a real app, this would use actual calculated values
+                    document.getElementById('backtestReturn').textContent = '+63.8%';
+                    document.getElementById('backtestTrades').textContent = '24';
+                    document.getElementById('backtestWinRate').textContent = '68%';
+                    document.getElementById('backtestDrawdown').textContent = '-15.2%';
+                }, 2500);
+            });
+
+            function setupBacktestChart() {
+                const ctx = document.getElementById('backtestChart').getContext('2d');
+                
+                // Generate some sample backtest data
+                const backtestData = [];
+                let value = 10000;
+                const labels = [];
+                const benchmarkData = [];
+                let benchValue = 10000;
+                
+                // Generate 12 months of data
+                for (let i = 0; i < 12; i++) {
+                    const date = new Date();
+                    date.setMonth(date.getMonth() - 11 + i);
+                    labels.push(date.toLocaleDateString('es-ES', { month: 'short' }));
+                    
+                    // Strategy performance (with some randomness)
+                    value = value * (1 + (Math.random() * 0.08 - 0.01));
+                    backtestData.push(value);
+                    
+                    // Benchmark (less volatile)
+                    benchValue = benchValue * (1 + (Math.random() * 0.04 - 0.01));
+                    benchmarkData.push(benchValue);
+                }
+                
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Estrategia',
+                                data: backtestData,
+                                borderColor: '#805AD5',
+                                backgroundColor: 'rgba(128, 90, 213, 0.1)',
+                                borderWidth: 2,
+                                fill: true,
+                                tension: 0.2
+                            },
+                            {
+                                label: 'Benchmark',
+                                data: benchmarkData,
+                                borderColor: '#718096',
+                                borderWidth: 2,
+                                borderDash: [5, 5],
+                                fill: false,
+                                tension: 0.1
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                ticks: {
+                                    callback: function(value) {
+                                        return new Intl.NumberFormat('en-US', {
+                                            style: 'currency',
+                                            currency: 'USD'
+                                        }).format(value);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Responsive behavior for mobile
+            function handleResponsive() {
+                if (window.innerWidth < 768) {
+                    // Make panels collapsible on mobile
+                    newsContent.classList.remove('open');
+                } else {
+                    // Expand panels on desktop
+                    newsContent.classList.add('open');
+                }
+            }
+
+            // Initialize responsive behavior
+            handleResponsive();
+            window.addEventListener('resize', handleResponsive);
+
+            // Update all monetary values to use USD formatting
+            function formatCurrency(amount) {
+                return new Intl.NumberFormat('en-US', {
+                    style: 'currency',
+                    currency: 'USD'
+                }).format(amount);
+            }
+
+            // Add risk metrics updater
+            function updateRiskMetrics() {
+                const asset = document.getElementById('assetSelector').value;
+                
+                // These would be calculated from real data in a production app
+                if (asset === 'AAPL') {
+                    document.getElementById('volatilityValue').textContent = '18.3%';
+                    document.getElementById('maxDrawdownValue').textContent = '-12.6%';
+                    document.getElementById('sharpeValue').textContent = '1.2';
+                } else if (asset === 'BTC') {
+                    document.getElementById('volatilityValue').textContent = '42.7%';
+                    document.getElementById('maxDrawdownValue').textContent = '-28.5%';
+                    document.getElementById('sharpeValue').textContent = '0.9';
+                } else {
+                    document.getElementById('volatilityValue').textContent = '24.5%';
+                    document.getElementById('maxDrawdownValue').textContent = '-18.2%';
+                    document.getElementById('sharpeValue').textContent = '1.4';
+                }
+            }
+
+            document.getElementById('assetSelector').addEventListener('change', updateRiskMetrics);
+        });
+    </script>
+</body>
+</html>
